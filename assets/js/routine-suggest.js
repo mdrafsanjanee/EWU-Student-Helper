@@ -21,7 +21,7 @@ Object.assign(state, { wanted: [], suggestPrio: "balanced", skipFull: true, skip
 /* ---------- Scheduling maths ---------- */
 /* A lab meeting is one held in a lab room. Labs always count for gaps and balance. For the "classes per day" cap:
    the lab of a course that also has theory classes is ignored, but a lab-only course counts like any other class. */
-const isLabMeeting = m => /\blab/i.test(m.room || "");
+const isLabMeeting = m => isLabRoom(m.room);
 function prepSection(s) {
   const byDay = {}, theory = new Set(), all = new Set();
   for (const m of s.meetings) {
@@ -336,7 +336,7 @@ function renderSuggestion(r, i) {
   }).join("");
   const picks = r.picks.slice().sort((a, b) => a.s.code.localeCompare(b.s.code)).map(p => {
     const s = p.s;
-    const days = s.meetings.map(m => DAY_CODE[m.day] || m.day[0]).join("/");
+    const days = sectionDayText(s.meetings);
     const times = [...new Set(s.meetings.map(m => `${formatTime(m.start)}–${formatTime(m.end)}`))].join(" / ");
     return `<li><strong>${esc(s.code)}</strong><span>Sec ${esc(s.section)} · ${esc(days)} · ${esc(times)}</span></li>`;
   }).join("");

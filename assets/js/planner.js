@@ -521,9 +521,9 @@ const DAY_CODE = Object.fromEntries(Object.entries(DAY_MAP).map(([code, day]) =>
 function renderSection(s, selected) {
   const selectedHere = selected?.section === s.section && selected?.code === s.code && (selected.department == null || selected.department === s.department);
   const locked = !!selected && !selectedHere;
-  const dayText = s.meetings.map(m => DAY_CODE[m.day] || m.day.slice(0, 1)).join("/");
+  const dayText = sectionDayText(s.meetings);
   const timeText = [...new Set(s.meetings.map(m => `${formatTime(m.start)}–${formatTime(m.end)}`))].join(" / ");
-  const roomText = [...new Set(s.meetings.map(m => m.room).filter(Boolean))].join(" / ") || "Room TBA";
+  const roomText = sectionRoomText(s.meetings);
   const capacityText = s.capacity == null ? "—" : `${s.enrolled} / ${s.capacity}`;
   const dedicatedText = s.dedicated ? `${s.dedicated} Dept. Only` : "";
   const payload = JSON.stringify(s).replace(/</g, "\\u003c");
@@ -560,7 +560,7 @@ function renderSelected() {
   if (selectedCredits() >= 15) messages.push("15 credits reached.");
   messages.push(...warnings);
   $("plannerWarnings").innerHTML = messages.map(m => `<div class="planner-alert">${esc(m)}</div>`).join("");
-  $("selectedList").innerHTML = state.selected.map(s => `<article class="selected-card"><div class="selected-head"><div><strong>${esc(s.code)}</strong><span>${esc(s.name)}</span></div><button type="button" class="icon-btn" data-remove-selected="${esc(s.code)}">×</button></div><div class="selected-meta"><span>Section ${esc(s.section)}</span><span>${s.credits == null ? "Credit —" : `${trimNumber(s.credits)} cr`}</span></div><div class="selected-meetings">${s.meetings.map(m => `<span>${esc(m.day)} · ${formatTime(m.start)}–${formatTime(m.end)} · ${esc(m.room || "Room TBA")}</span>`).join("")}</div></article>`).join("");
+  $("selectedList").innerHTML = state.selected.map(s => `<article class="selected-card"><div class="selected-head"><div><strong>${esc(s.code)}</strong><span>${esc(s.name)}</span></div><button type="button" class="icon-btn" data-remove-selected="${esc(s.code)}">×</button></div><div class="selected-meta"><span>Section ${esc(s.section)}</span><span>${s.credits == null ? "Credit —" : `${trimNumber(s.credits)} cr`}</span></div><div class="selected-meetings">${s.meetings.map(m => `<span>${esc(m.day)}${isLabRoom(m.room) ? " (Lab)" : ""} · ${formatTime(m.start)}–${formatTime(m.end)} · ${esc(cleanRoom(m.room) || "Room TBA")}</span>`).join("")}</div></article>`).join("");
   $("selectedEmpty").classList.toggle("d-none", state.selected.length > 0);
   $("plannerExport").disabled = !state.selected.length || warnings.length > 0;
   $("selectedList").querySelectorAll("[data-remove-selected]").forEach(btn => btn.addEventListener("click", () => removeSelected(btn.dataset.removeSelected)));
@@ -576,7 +576,7 @@ function exportPlannerRoutine() {
   const entries = [], courses = [];
   for (const s of state.selected) {
     courses.push({ code: s.code, credit: s.credits });
-    for (const m of s.meetings) entries.push({ course: s.code, code: s.code, section: s.section, credit: s.credits, room: m.room || "", remarks: "", isLab: false, day: m.day, start: m.start, end: m.end });
+    for (const m of s.meetings) entries.push({ course: s.code, code: s.code, section: s.section, credit: s.credits, room: cleanRoom(m.room), remarks: "", isLab: isLabRoom(m.room), day: m.day, start: m.start, end: m.end });
   }
   savePlannerPayload({ title: name, term: "", entries, courses });
   window.location.href = "routine.html";

@@ -8,6 +8,36 @@ if (window.pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 
+/* ---------- Lab-aware day / room text (shared by the planner and the routine suggester) ---------- */
+const DAY_SHORT = { Sunday: "Sun", Monday: "Mon", Tuesday: "Tue", Wednesday: "Wed", Thursday: "Thu", Friday: "Fri", Saturday: "Sat" };
+/* A lab room has "Lab" in its name. An unclosed bracket ("215 (General Purpose Programming") is a lab name that wrapped in older data. */
+function isLabRoom(room) {
+  const r = String(room || "");
+  return /\blab\b/i.test(r) || /\([^)]*$/.test(r);
+}
+function cleanRoom(room) {
+  const r = String(room || "").trim();
+  return /\([^)]*$/.test(r) ? `${r} Lab)` : r;
+}
+function uniqueDays(meetings) {
+  return [...new Set(meetings.map(m => m.day))].sort((a, b) => (DAY_ORDER[a] ?? 99) - (DAY_ORDER[b] ?? 99)).map(d => DAY_SHORT[d] || d.slice(0, 3));
+}
+/* "Sun, Thu + Tue (Lab)": class days first, the lab day tagged. */
+function sectionDayText(meetings) {
+  const labs = meetings.filter(m => isLabRoom(m.room));
+  const theory = meetings.filter(m => !isLabRoom(m.room));
+  if (!labs.length) return uniqueDays(meetings).join(", ");
+  const labText = `${uniqueDays(labs).join(", ")} (Lab)`;
+  return theory.length ? `${uniqueDays(theory).join(", ")} + ${labText}` : labText;
+}
+/* "372 + Lab (Tue): 372 (SEIP Lab)": the lab's day sits right in front of the lab room. */
+function sectionRoomText(meetings) {
+  const labs = meetings.filter(m => isLabRoom(m.room));
+  const theoryRooms = [...new Set(meetings.filter(m => !isLabRoom(m.room)).map(m => m.room).filter(Boolean))];
+  const labRooms = [...new Set(labs.map(m => cleanRoom(m.room)))].map(room => `Lab (${uniqueDays(labs.filter(m => cleanRoom(m.room) === room)).join(", ")}): ${room}`);
+  return [...theoryRooms, ...labRooms].join(" + ") || "Room TBA";
+}
+
 function esc(text) {
   return String(text ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 }
